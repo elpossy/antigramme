@@ -32,16 +32,17 @@ export function createAuth(env: Env, request: Request) {
     trustedOrigins: corsOrigins(env),
     user: {
       additionalFields: {
-        firstName: { type: 'string', required: false },
-        lastName: { type: 'string', required: false },
-        username: { type: 'string', required: true },
+        // input: false : modifiables uniquement via PATCH /users/me/profile (validé).
+        firstName: { type: 'string', required: false, input: false },
+        lastName: { type: 'string', required: false, input: false },
+        username: { type: 'string', required: false, input: false },
       },
     },
     databaseHooks: {
       user: {
         create: {
           before: async (user) => ({
-            data: { ...user, username: `renard_${user.id.slice(0, 8)}` },
+            data: { ...user, username: `renard_${randomUUID().replaceAll('-', '').slice(0, 12)}` },
           }),
         },
       },

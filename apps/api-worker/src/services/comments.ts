@@ -1,7 +1,8 @@
-import { and, desc, eq, lt } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, lt } from 'drizzle-orm';
 import type { Db } from '../db';
-import { comments, posts } from '../schema';
+import { comments, posts, user } from '../schema';
 import { Forbidden, NotFound } from '../errors';
+import { publicUserColumns } from './public-user';
 import type { CreateCommentInput, ListCommentsQuery } from '@mon-app/shared';
 
 export class CommentsService {
@@ -19,8 +20,9 @@ export class CommentsService {
 
   async list(postId: string, { cursor, limit }: ListCommentsQuery) {
     const rows = await this.db
-      .select()
+      .select({ ...getTableColumns(comments), author: publicUserColumns })
       .from(comments)
+      .innerJoin(user, eq(user.id, comments.authorId))
       .where(
         cursor
           ? and(eq(comments.postId, postId), lt(comments.createdAt, new Date(cursor)))

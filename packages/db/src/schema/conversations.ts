@@ -17,6 +17,7 @@ export const conversationParticipants = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     joinedAt: timestamp('joined_at').notNull().defaultNow(),
+    lastReadAt: timestamp('last_read_at').notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.conversationId, table.userId] })],
 );

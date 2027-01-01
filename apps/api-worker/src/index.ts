@@ -74,14 +74,14 @@ export default {
       }
 
       // --- Temps réel : upgrade WebSocket vers le Durable Object ------------
-      // URL : /ws?conversationId=<uuid> (cookie de session requis)
+      // URL : /ws (cookie de session requis) — 1 room par utilisateur, comme
+      // le gateway NestJS aligné (user:<id>). L'ancien paramètre
+      // ?conversationId=<uuid> est ignoré (compat ascendante).
       if (path === '/ws') {
-        const conversationId = url.searchParams.get('conversationId') ?? '';
-        if (!conversationId) return json({ message: 'conversationId manquant' }, 400, cors);
         const auth = createAuth(env, request);
         const session = await auth.api.getSession({ headers: request.headers });
         if (!session?.user) return json({ message: 'Non authentifié' }, 401, cors);
-        const stub = env.CONVERSATIONS.getByName(conversationId);
+        const stub = env.CONVERSATIONS.getByName(session.user.id);
         const upgradeUrl = new URL(request.url);
         upgradeUrl.searchParams.set('userId', session.user.id);
         return stub.fetch(new Request(upgradeUrl.toString(), request));
@@ -122,7 +122,8 @@ export default {
         query: url.searchParams,
         body,
         userId,
-        conversationRoom: async () => {},
+        headers: request.headers,
+        auth,
       });
       return json(result ?? {}, 200, cors);
     } catch (err) {

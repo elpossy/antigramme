@@ -1,19 +1,25 @@
 import { useParams } from 'react-router';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useRef, useEffect, type FormEvent } from 'react';
 import { api } from '../../lib/api-client';
 import { useSession } from '../../lib/auth-client';
-import { useConversationSocket } from './useConversationSocket';
+import { socket } from '../../lib/socket';
 import { Button } from '../../components/ui/Button';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { Loader } from '../../components/Loader';
+import { conversationTitle, useConversations } from './useConversations';
 import type { Message, Page } from './types';
 
 export function ConversationPage() {
   const { conversationId } = useParams<{ conversationId: string }>();
   const { data: session } = useSession();
+  const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const conversation = useConversations().data?.find((c) => c.id === conversationId);
 
-  const { data } = useInfiniteQuery({
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['messages', conversationId],
     queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
       api.get<Page<Message>>(
@@ -21,56 +27,67 @@ export function ConversationPage() {
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: !!conversationId,
   });
 
-  const { sendMessage } = useConversationSocket(conversationId!);
-
-  // L'API renvoie chaque page du plus récent au plus ancien (pagination) —
-  // un seul reverse() global suffit pour l'ordre naturel de lecture (haut → bas).
+  // L'API renvoie du plus récent au plus ancien : on inverse pour la lecture.
   const messages = (data?.pages.flatMap((p) => p.items) ?? []).slice().reverse();
+  const latestId = messages.at(-1)?.id;
+  const unread = conversation?.unreadCount ?? 0;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+    bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [latestId]);
 
-  const onSubmit = (e: FormEvent) => {
+  // Marque comme lu uniquement si l'onglet est réellement visible.
+  useEffect(() => {
+    const markRead = () => {
+      if (!unread || document.visibilityState !== 'visible') return;
+      api
+        .post(`/conversations/${conversationId}/read`)
+        .then(() => queryClient.invalidateQueries({ queryKey: ['conversations'] }))
+        .catch(() => {});
+    };
+    markRead();
+    document.addEventListener('visibilitychange', markRead);
+    return () => document.removeEventListener('visibilitychange', markRead);
+  }, [conversationId, unread, latestId, queryClient]);
+
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!draft.trim()) return;
-    sendMessage(draft.trim());
+    const content = draft.trim();
+    if (!content) return;
+    setError(null);
     setDraft('');
+    try {
+      const res: { error?: string } = await socket
+        .timeout(5000)
+        .emitWithAck('message:send', { conversationId, content });
+      if (res.error) throw new Error(res.error);
+    } catch (err) {
+      setDraft(content);
+      setError(err instanceof Error && !err.message.includes('timed out') ? err.message : 'Connexion perdue, réessaie');
+    }
   };
 
   return (
-    <main
-      style={{
-        maxWidth: 600,
-        margin: '0 auto',
-        padding: 'var(--space-4)',
-        display: 'flex',
-        flexDirection: 'column',
-        height: 'calc(100vh - 60px)',
-      }}
-    >
-      <div style={{ flex: 1, overflowY: 'auto', marginBottom: 'var(--space-4)' }}>
+    <main className="page chat">
+      <h1 className="page-title">{conversation ? conversationTitle(conversation) : 'Conversation'}</h1>
+      <div className="chat-messages">
+        {isLoading && <Loader />}
+        {hasNextPage && (
+          <Button variant="ghost" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+            Messages plus anciens
+          </Button>
+        )}
         {messages.map((message) => {
-          const isMine = message.senderId === session?.user.id;
+          const mine = message.senderId === session?.user.id;
           return (
-            <div key={message.id} style={{ display: 'flex', justifyContent: isMine ? 'flex-end' : 'flex-start', marginBottom: 'var(--space-2)' }}>
-              <div
-                style={{
-                  maxWidth: '75%',
-                  padding: 'var(--space-2) var(--space-3)',
-                  borderRadius: 'var(--radius)',
-                  background: isMine ? 'var(--color-pine)' : 'white',
-                  color: isMine ? 'white' : 'var(--color-ink)',
-                  border: isMine ? 'none' : '1px solid var(--color-line)',
-                }}
-              >
-                <p style={{ margin: 0 }}>{message.content}</p>
-                <p style={{ margin: 0, fontFamily: 'var(--font-mono)', fontSize: '0.7rem', opacity: 0.7, marginTop: 'var(--space-1)' }}>
+            <div key={message.id} className={mine ? 'bubble-row mine' : 'bubble-row'}>
+              <div className="bubble">
+                <p className="content">{message.content}</p>
+                <time>
                   {new Date(message.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-                </p>
+                </time>
               </div>
             </div>
           );
@@ -78,20 +95,16 @@ export function ConversationPage() {
         <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={onSubmit} style={{ display: 'flex', gap: 'var(--space-2)' }}>
+      {error && <ErrorBanner message={error} />}
+      <form onSubmit={onSubmit} className="composer">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Écrire un message…"
-          style={{
-            flex: 1,
-            padding: 'var(--space-3)',
-            border: '1px solid var(--color-line)',
-            borderRadius: 'var(--radius)',
-            fontFamily: 'var(--font-body)',
-          }}
+          aria-label="Message"
+          maxLength={4000}
         />
-        <Button type="submit" style={{ width: 'auto', padding: '0.6rem 1.5rem' }}>
+        <Button type="submit" style={{ width: 'auto' }}>
           Envoyer
         </Button>
       </form>

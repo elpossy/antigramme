@@ -5,15 +5,15 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "db:generate": "turbo run db:generate",
-    "db:migrate": "turbo run db:migrate"
+    "db:migrate": "turbo run db:migrate",
+    "db:setup": "pnpm --filter \"./packages/*\" build && pnpm --filter @mon-app/auth auth:migrate && pnpm --filter @mon-app/db db:generate && pnpm --filter @mon-app/db db:migrate"
   },
   "devDependencies": {
     "turbo": "^2.10.10",
-    "typescript": "^7.0.2",
-    "wrangler": "4"
+    "typescript": "~6.0.3"
   },
   "packageManager": "pnpm@9.15.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   }
 }

@@ -28,9 +28,10 @@ export const auth = betterAuth({
     additionalFields: {
       // Facultatif désormais : le compte est utilisable dès l'OTP + mot de
       // passe, sans forcer un écran de profil obligatoire derrière.
-      firstName: { type: 'string', required: false },
-      lastName: { type: 'string', required: false },
-      username: { type: 'string', required: true },
+      firstName: { type: 'string', required: false, input: false },
+      lastName: { type: 'string', required: false, input: false },
+      // input: false : modifiable uniquement via PATCH /users/me/profile (validé).
+      username: { type: 'string', required: false, input: false },
       // Unicité gérée par nous : additionalFields ne supporte pas encore de
       // contrainte "unique" native (better-auth/better-auth#1248, encore
       // ouverte). Contrainte UNIQUE ajoutée manuellement en DB, voir
@@ -41,8 +42,8 @@ export const auth = betterAuth({
 
   // Génère un username par défaut à la création du compte (ex: renard_a1b2c3d4)
   // — l'utilisateur peut le changer plus tard via PATCH /users/me/profile,
-  // mais n'est jamais bloqué avant. user.id est déjà assigné à ce stade
-  // (avant l'insertion en DB), donc utilisable ici sans requête séparée.
+  // mais n'est jamais bloqué avant
+  // (la colonne reste ainsi toujours remplie, sans être exigée du client).
   databaseHooks: {
     user: {
       create: {
@@ -50,7 +51,7 @@ export const auth = betterAuth({
           return {
             data: {
               ...user,
-              username: `renard_${user.id.slice(0, 8)}`,
+              username: `renard_${randomUUID().replaceAll('-', '').slice(0, 12)}`,
             },
           };
         },

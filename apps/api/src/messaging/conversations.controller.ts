@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Session, UserSession } from '@thallesp/nestjs-better-auth';
 import { MessagingService } from './messaging.service';
 import { CreateConversationDto } from './dto/create-conversation.dto';
@@ -16,6 +16,11 @@ export class ConversationsController {
   @Get()
   list(@Session() session: UserSession) {
     return this.messagingService.listMyConversations(session.user.id);
+  }
+
+  @Post(':id/read')
+  read(@Param('id', ParseUUIDPipe) id: string, @Session() session: UserSession) {
+    return this.messagingService.markRead(id, session.user.id);
   }
 
   @Get(':id/messages')

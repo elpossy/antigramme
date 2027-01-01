@@ -1,25 +1,28 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { api } from '../../lib/api-client';
-import type { Conversation } from './types';
+import { Loader } from '../../components/Loader';
+import { conversationTitle, useConversations } from './useConversations';
 
 export function ConversationsListPage() {
-  const { data } = useQuery({
-    queryKey: ['conversations'],
-    queryFn: () => api.get<Conversation[]>('/conversations'),
-  });
+  const { data, isLoading, isError } = useConversations();
 
   return (
-    <main style={{ maxWidth: 600, margin: '0 auto', padding: 'var(--space-4)' }}>
-      <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', marginBottom: 'var(--space-6)' }}>Messages</h1>
-      {data?.length === 0 && <p style={{ color: 'var(--color-muted)' }}>Aucune conversation pour l'instant</p>}
-      {data?.map((conv) => (
+    <main className="page">
+      <h1 className="page-title">Messages</h1>
+      {isLoading && <Loader />}
+      {isError && <p role="alert">Impossible de charger les conversations.</p>}
+      {data?.length === 0 && <p className="muted">Aucune conversation pour l'instant</p>}
+      {data?.map((conversation) => (
         <Link
-          key={conv.id}
-          to={`/messages/${conv.id}`}
-          style={{ display: 'block', padding: 'var(--space-3) 0', borderBottom: '1px solid var(--color-line)', color: 'var(--color-ink)' }}
+          key={conversation.id}
+          to={`/messages/${conversation.id}`}
+          className={conversation.unreadCount ? 'row unread' : 'row'}
         >
-          {conv.isGroup ? 'Groupe' : 'Conversation'}
+          <span>{conversationTitle(conversation)}</span>
+          {conversation.unreadCount > 0 && (
+            <span className="badge" aria-label={`${conversation.unreadCount} non lus`}>
+              {conversation.unreadCount}
+            </span>
+          )}
         </Link>
       ))}
     </main>

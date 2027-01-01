@@ -1,10 +1,25 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { IncomingHttpHeaders } from 'node:http';
+import { fromNodeHeaders } from 'better-auth/node';
+import { auth } from '@mon-app/auth';
 import { db, user } from '@mon-app/db';
 import { and, eq, ne } from 'drizzle-orm';
 import type { CompleteProfileInput } from '@mon-app/shared';
 
 @Injectable()
 export class UsersService {
+  async setPassword(headers: IncomingHttpHeaders, newPassword: string) {
+    try {
+      await auth.api.setPassword({ body: { newPassword }, headers: fromNodeHeaders(headers) });
+    } catch (err: any) {
+      if (err?.body?.code === 'PASSWORD_ALREADY_SET') {
+        throw new ConflictException('Ce compte a déjà un mot de passe');
+      }
+      throw new BadRequestException(err?.body?.message ?? 'Impossible de définir le mot de passe');
+    }
+    return { status: true };
+  }
+
   async getPublicProfile(id: string) {
     const [row] = await db
       .select({ id: user.id, username: user.username, firstName: user.firstName, lastName: user.lastName })

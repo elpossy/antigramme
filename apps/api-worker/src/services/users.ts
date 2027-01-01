@@ -1,11 +1,24 @@
 import { and, eq, ne } from 'drizzle-orm';
 import type { Db } from '../db';
 import { user } from '../schema';
-import { Conflict, NotFound } from '../errors';
+import { BadRequest, Conflict, NotFound } from '../errors';
+import type { Auth } from '../auth';
 import type { CompleteProfileInput } from '@mon-app/shared';
 
 export class UsersService {
   constructor(private db: Db) {}
+
+  async setPassword(auth: Auth, headers: Headers, newPassword: string) {
+    try {
+      await auth.api.setPassword({ body: { newPassword }, headers });
+    } catch (err: any) {
+      if (err?.body?.code === 'PASSWORD_ALREADY_SET') {
+        throw Conflict('Ce compte a déjà un mot de passe');
+      }
+      throw BadRequest(err?.body?.message ?? 'Impossible de définir le mot de passe');
+    }
+    return { status: true };
+  }
 
   async getPublicProfile(id: string) {
     const [row] = await this.db

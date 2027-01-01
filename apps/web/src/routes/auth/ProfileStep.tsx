@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { completeProfileSchema, type CompleteProfileInput } from '@mon-app/shared';
-import { authClient, useSession } from '../../../lib/auth-client';
-import { Input } from '../../../components/ui/Input';
-import { Button } from '../../../components/ui/Button';
-import { ErrorBanner } from '../../../components/ui/ErrorBanner';
+import { useSession } from '../../lib/auth-client';
+import { api } from '../../lib/api-client';
+import { Input } from '../../components/ui/Input';
+import { Button } from '../../components/ui/Button';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 
 interface ProfileStepProps {
   onDone: () => void;
@@ -15,13 +16,11 @@ interface ProfileStepProps {
 // auto-généré côté serveur). Les valeurs actuelles sont pré-remplies pour
 // que "soumettre sans rien changer" ne casse jamais la validation.
 export function ProfileStep({ onDone }: ProfileStepProps) {
-  const { data: session } = useSession();
+  const { data: session, refetch } = useSession();
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const user = session?.user as
-    | { firstName?: string; lastName?: string; username?: string }
-    | undefined;
+  const user = session?.user;
 
   const {
     register,
@@ -29,6 +28,8 @@ export function ProfileStep({ onDone }: ProfileStepProps) {
     formState: { errors },
   } = useForm<CompleteProfileInput>({
     resolver: zodResolver(completeProfileSchema),
+    // Un rechargement de la session ne doit pas effacer ce qui est en cours de saisie.
+    resetOptions: { keepDirtyValues: true },
     values: {
       firstName: user?.firstName ?? '',
       lastName: user?.lastName ?? '',
@@ -39,11 +40,14 @@ export function ProfileStep({ onDone }: ProfileStepProps) {
   const onSubmit = async (data: CompleteProfileInput) => {
     setServerError(null);
     setSubmitting(true);
-    const { error } = await authClient.updateUser(data);
-    setSubmitting(false);
-    if (error) {
-      setServerError(error.message ?? 'Impossible de mettre à jour le profil');
+    try {
+      await api.patch('/users/me/profile', data);
+      await refetch();
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : 'Impossible de mettre à jour le profil');
       return;
+    } finally {
+      setSubmitting(false);
     }
     onDone();
   };

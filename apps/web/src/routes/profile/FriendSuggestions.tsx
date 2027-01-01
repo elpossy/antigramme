@@ -1,19 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../../lib/api-client';
-import type { PublicUser } from './types';
+import { displayName, type PublicUser } from '../../lib/user';
 
 interface Suggestion {
   userId: string;
   mutualFriends: number;
+  user: PublicUser;
 }
 
 function SuggestionRow({ suggestion }: { suggestion: Suggestion }) {
-  const { data: user } = useQuery({
-    queryKey: ['user', suggestion.userId],
-    queryFn: () => api.get<PublicUser>(`/users/${suggestion.userId}`),
-  });
-
   return (
     <Link
       to={`/profile/${suggestion.userId}`}
@@ -24,7 +20,7 @@ function SuggestionRow({ suggestion }: { suggestion: Suggestion }) {
         color: 'var(--color-ink)',
       }}
     >
-      <span>{user ? `@${user.username}` : '…'}</span>
+      <span>{displayName(suggestion.user)}</span>
       <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--color-muted)', marginLeft: 'var(--space-2)' }}>
         {suggestion.mutualFriends} ami{suggestion.mutualFriends > 1 ? 's' : ''} en commun
       </span>

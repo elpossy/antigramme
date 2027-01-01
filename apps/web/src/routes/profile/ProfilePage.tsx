@@ -5,6 +5,7 @@ import { useSession } from '../../lib/auth-client';
 import { FollowButton } from './FollowButton';
 import { FriendButton } from './FriendButton';
 import { Button } from '../../components/ui/Button';
+import { Loader } from '../../components/Loader';
 import type { PublicUser } from './types';
 
 export function ProfilePage() {
@@ -23,7 +24,7 @@ export function ProfilePage() {
     onSuccess: (conversation) => navigate(`/messages/${conversation.id}`),
   });
 
-  if (isLoading) return <p style={{ padding: 'var(--space-8)', color: 'var(--color-muted)' }}>Chargement…</p>;
+  if (isLoading) return <Loader />;
   if (!user) return <p style={{ padding: 'var(--space-8)' }}>Introuvable</p>;
 
   const isMe = session?.user.id === userId;
@@ -38,7 +39,7 @@ export function ProfilePage() {
       </p>
 
       {!isMe && (
-        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
           <FollowButton userId={user.id} />
           <FriendButton userId={user.id} />
           <Button

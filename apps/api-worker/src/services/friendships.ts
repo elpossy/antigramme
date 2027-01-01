@@ -1,7 +1,8 @@
 import { and, desc, eq, inArray, lt, or, type SQL } from 'drizzle-orm';
 import type { Db } from '../db';
-import { friendships } from '../schema';
+import { friendships, user } from '../schema';
 import { BadRequest, NotFound } from '../errors';
+import { publicUserColumns } from './public-user';
 import type { PaginationQuery } from '@mon-app/shared';
 
 export class FriendshipsService {
@@ -91,8 +92,9 @@ export class FriendshipsService {
 
   listPendingReceived(userId: string) {
     return this.db
-      .select({ from: friendships.requesterId, since: friendships.createdAt })
+      .select({ from: friendships.requesterId, since: friendships.createdAt, user: publicUserColumns })
       .from(friendships)
+      .innerJoin(user, eq(user.id, friendships.requesterId))
       .where(and(eq(friendships.addresseeId, userId), eq(friendships.status, 'pending')))
       .orderBy(desc(friendships.createdAt));
   }
@@ -110,7 +112,7 @@ export class FriendshipsService {
     const myFriendIds = new Set(
       myFriendships.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId)),
     );
-    if (myFriendIds.size === 0) return { items: [] as { userId: string; mutualFriends: number }[] };
+    if (myFriendIds.size === 0) return { items: [] };
     const idList = [...myFriendIds];
     const foafRows = await this.db
       .select()
@@ -127,10 +129,21 @@ export class FriendshipsService {
       if (myFriendIds.has(a) && !excluded.has(b)) mutualCount.set(b, (mutualCount.get(b) ?? 0) + 1);
       if (myFriendIds.has(b) && !excluded.has(a)) mutualCount.set(a, (mutualCount.get(a) ?? 0) + 1);
     }
-    const items = [...mutualCount.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, limit)
-      .map(([suggestedId, mutualFriends]) => ({ userId: suggestedId, mutualFriends }));
+    const top = [...mutualCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
+    if (top.length === 0) return { items: [] };
+
+    // Tous les profils en une seule requête.
+    const profiles = await this.db
+      .select(publicUserColumns)
+      .from(user)
+      .where(inArray(user.id, top.map(([id]) => id)));
+    const byId = new Map(profiles.map((p) => [p.id, p]));
+
+    const items = top.map(([suggestedId, mutualFriends]) => ({
+      userId: suggestedId,
+      mutualFriends,
+      user: byId.get(suggestedId)!,
+    }));
     return { items };
   }
 }

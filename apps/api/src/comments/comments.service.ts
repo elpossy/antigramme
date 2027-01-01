@@ -1,5 +1,7 @@
 import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { db, comments, posts } from '@mon-app/db';
+import { db, comments, posts, user } from '@mon-app/db';
+import { getTableColumns } from 'drizzle-orm';
+import { publicUserColumns } from '../users/public-user';
 import { and, desc, eq, lt } from 'drizzle-orm';
 import type { CreateCommentInput, ListCommentsQuery } from '@mon-app/shared';
 
@@ -18,8 +20,9 @@ export class CommentsService {
 
   async list(postId: string, { cursor, limit }: ListCommentsQuery) {
     const rows = await db
-      .select()
+      .select({ ...getTableColumns(comments), author: publicUserColumns })
       .from(comments)
+      .innerJoin(user, eq(user.id, comments.authorId))
       .where(
         cursor
           ? and(eq(comments.postId, postId), lt(comments.createdAt, new Date(cursor)))

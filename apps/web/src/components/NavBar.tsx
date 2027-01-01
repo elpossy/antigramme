@@ -1,46 +1,40 @@
-import { Link } from 'react-router';
-import { useSession, authClient } from '../lib/auth-client';
+import { NavLink, Link } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { authClient } from '../lib/auth-client';
+import { useConversations } from '../routes/messages/useConversations';
 
-export function NavBar() {
-  const { data: session } = useSession();
+export function NavBar({ userId }: { userId: string }) {
+  const queryClient = useQueryClient();
+  const unread = useConversations().data?.reduce((sum, c) => sum + c.unreadCount, 0) ?? 0;
+
+  const signOut = async () => {
+    await authClient.signOut();
+    queryClient.clear(); // aucune donnée de ce compte ne doit rester en cache
+  };
 
   return (
-    <nav
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: 'var(--space-3) var(--space-4)',
-        borderBottom: '1px solid var(--color-line)',
-        maxWidth: 600,
-        margin: '0 auto',
-      }}
-    >
-      <Link
-        to="/"
-        style={{ fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--color-ink)', textDecoration: 'none' }}
-      >
+    <header className="topbar">
+      <Link to="/" className="brand">
         Antigramme
       </Link>
-      <div style={{ display: 'flex', gap: 'var(--space-4)', alignItems: 'center' }}>
-        <Link to="/messages" style={{ color: 'var(--color-muted)', fontSize: '0.875rem' }}>
+      <nav className="nav">
+        <NavLink to="/" end>
+          Fil
+        </NavLink>
+        <NavLink to="/messages">
           Messages
-        </Link>
-        <Link to="/friend-requests" style={{ color: 'var(--color-muted)', fontSize: '0.875rem' }}>
-          Demandes
-        </Link>
-        {session && (
-          <Link to={`/profile/${session.user.id}`} style={{ color: 'var(--color-muted)', fontSize: '0.875rem' }}>
-            Mon profil
-          </Link>
-        )}
-        <button
-          onClick={() => authClient.signOut()}
-          style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--color-muted)', fontSize: '0.875rem' }}
-        >
-          Déconnexion
-        </button>
-      </div>
-    </nav>
+          {unread > 0 && (
+            <span className="badge" aria-label={`${unread} non lus`}>
+              {unread > 99 ? '99+' : unread}
+            </span>
+          )}
+        </NavLink>
+        <NavLink to="/friend-requests">Demandes</NavLink>
+        <NavLink to={`/profile/${userId}`}>Profil</NavLink>
+      </nav>
+      <button className="signout" onClick={signOut}>
+        Déconnexion
+      </button>
+    </header>
   );
 }

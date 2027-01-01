@@ -1,25 +1,20 @@
-# mon-app
+# Antigramme
 
-Réseau social tout-en-un. Backend NestJS + Better Auth d'abord, frontend ensuite.
-
-## Stack
-
-- **apps/api** — NestJS. REST + (bientôt) WebSocket Gateway pour la messagerie, unifiés dans un seul process. Auth via Better Auth (OTP téléphone, Google/Apple), déployé sur Railway.
-- **apps/web** — à venir (Vite + React, SPA statique, déployé sur Vercel).
-- **apps/mobile** — à venir (Flutter, scaffoldé en local).
-- **packages/db** — schéma Drizzle (Postgres) + client. Générique : local ou Supabase selon `DATABASE_URL`.
-- **packages/auth** — instance Better Auth partagée entre apps/api et (plus tard) apps/mobile.
+Réseau social : API NestJS (`apps/api`) et web React/Vite (`apps/web`). L'app mobile Flutter reste à faire.
 
 ## Démarrer en local
 
+Prérequis : Node 22.12 ou plus, pnpm 9, Docker.
+
 1. `pnpm install`
-2. Copier `.env.example` → `.env`. En dev, seul `BETTER_AUTH_SECRET` doit être rempli (n'importe quelle chaîne aléatoire).
-3. `docker compose up -d` — lance Postgres en local sur le port 5432.
-4. `pnpm --filter @mon-app/auth auth:migrate` — crée les tables `user` / `session` / `account` / `verification` (avec les champs de profil `firstName`/`lastName`/`username` via additionalFields).
-5. `psql "$DATABASE_URL" -f packages/auth/migrations/001_username_unique.sql` — ajoute la contrainte d'unicité sur `username` (Better Auth ne le fait pas nativement pour les additionalFields).
-6. `pnpm --filter @mon-app/db db:generate && pnpm --filter @mon-app/db db:migrate` — crée les tables de l'app (posts, comments, likes, follows, friendships, conversations, messages).
-7. `pnpm --filter @mon-app/api dev` — démarre l'API sur http://localhost:3333.
-8. Dans un autre terminal : copier `apps/web/.env.example` → `apps/web/.env`, puis `pnpm --filter @mon-app/web dev` — démarre le frontend sur http://localhost:3000.
+2. Copier `.env.example` → `.env`, et `apps/web/.env.example` → `apps/web/.env`.
+3. `docker compose up -d` (Postgres sur le port 5432)
+4. `pnpm db:setup` (toutes les migrations, dans le bon ordre)
+5. `pnpm dev` (API sur http://localhost:3333, web sur http://localhost:3000)
+
+Le front lit directement les sources de `packages/shared`. L'API utilise les packages compilés : après une modification dans `packages/`, relancer `pnpm dev`.
+
+TypeScript est volontairement en 6.0 : la CLI Nest ne fonctionne pas avec TypeScript 7.1.
 
 ## Mode debug (idée : tester sans dépenser de crédit SMS)
 
@@ -29,11 +24,11 @@ Réseau social tout-en-un. Backend NestJS + Better Auth d'abord, frontend ensuit
 
 1. `authClient.phoneNumber.sendOtp({ phoneNumber })` — envoie l'OTP (voir `AUTH_MODE` ci-dessus)
 2. `authClient.phoneNumber.verify({ phoneNumber, code })` — vérifie le code. Crée le compte s'il n'existe pas encore **et ouvre déjà une session** (`signUpOnVerification`)
-3. `authClient.setPassword({ newPassword })` — pendant que cette session est active, définit le mot de passe du compte
-4. Le compte est déjà pleinement utilisable à ce stade — `username` par défaut auto-généré (`renard_{id}`), `firstName`/`lastName` vides. `authClient.updateUser({ firstName, lastName, username })` — facultatif, à tout moment, pour compléter le profil. Rien n'est obligatoire ici. `username` vérifiable au préalable via `GET /users/check-username?username=...`
-5. Connexions suivantes : `authClient.signIn.phoneNumber({ phoneNumber, password })` — plus besoin d'OTP
+3. `POST /users/me/password` — définit le mot de passe pendant cette session (Better Auth n'expose pas `setPassword` au navigateur)
+4. Le compte est utilisable : `username` auto-généré (`renard_…`). `PATCH /users/me/profile` complète prénom, nom et username, sans obligation.
+5. Connexions suivantes : `authClient.signIn.phoneNumber({ phoneNumber, password })`
 
-`email` reste `undefined+{numéro}@pink.com` (placeholder technique, jamais montré) tant que l'utilisateur n'a pas de vrai flow email — pas encore construit, viendra avec une vraie infra d'envoi (comme Termii pour les SMS).
+`email` reste un placeholder technique `undefined+{aléatoire}@pink.com`, jamais montré.
 
 Google/Apple : câblés dans `packages/auth/src/index.ts` mais désactivés tant qu'aucune credential n'est renseignée — prévu pour la prod, pas cette étape.
 

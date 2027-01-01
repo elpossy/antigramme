@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { authClient } from '../../../lib/auth-client';
-import { Input } from '../../../components/ui/Input';
-import { Button } from '../../../components/ui/Button';
-import { ErrorBanner } from '../../../components/ui/ErrorBanner';
+import { api, ApiError } from '../../lib/api-client';
+import { Input } from '../../components/ui/Input';
+import { Button } from '../../components/ui/Button';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 
 const passwordSchema = z.object({
   password: z.string().min(8, '8 caractères minimum'),
@@ -29,11 +29,16 @@ export function PasswordStep({ onDone }: PasswordStepProps) {
   const onSubmit = async ({ password }: PasswordForm) => {
     setServerError(null);
     setSubmitting(true);
-    const { error } = await authClient.setPassword({ newPassword: password });
-    setSubmitting(false);
-    if (error) {
-      setServerError(error.message ?? 'Impossible de définir le mot de passe');
-      return;
+    try {
+      await api.post('/users/me/password', { newPassword: password });
+    } catch (err) {
+      // 409 : ce numéro avait déjà un compte avec mot de passe, on continue.
+      if (!(err instanceof ApiError && err.status === 409)) {
+        setServerError(err instanceof Error ? err.message : 'Impossible de définir le mot de passe');
+        return;
+      }
+    } finally {
+      setSubmitting(false);
     }
     onDone();
   };

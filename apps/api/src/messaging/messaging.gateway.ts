@@ -1,73 +1,56 @@
-import { Logger, UseGuards } from '@nestjs/common';
-import {
-  ConnectedSocket,
-  MessageBody,
-  OnGatewayConnection,
-  OnGatewayDisconnect,
-  SubscribeMessage,
-  WebSocketGateway,
-  WebSocketServer,
-} from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
-import { AuthGuard, Session, UserSession } from '@thallesp/nestjs-better-auth';
+import { OnGatewayConnection, WebSocketGateway, WebSocketServer, SubscribeMessage, MessageBody, ConnectedSocket } from '@nestjs/websockets';
+import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
+import { fromNodeHeaders } from 'better-auth/node';
+import type { Server, Socket } from 'socket.io';
+import { auth } from '@mon-app/auth';
 import { sendMessageSchema } from '@mon-app/shared';
 import { MessagingService } from './messaging.service';
 
-// Un seul process NestJS (apps/api sur Railway, pas du serverless) : les
-// rooms Socket.io en mémoire suffisent. Le jour où apps/api tourne sur
-// plusieurs instances, il faudra l'adaptateur Redis de Socket.io pour que
-// la diffusion traverse les instances — pas la peine avant d'en avoir besoin.
+// Rooms en mémoire : suffisant avec une seule instance d'apps/api.
+// L'authentification est faite ici, à la connexion puis à chaque envoi
+// (@AllowAnonymous désactive seulement le guard global, prévu pour HTTP).
+@AllowAnonymous()
 @WebSocketGateway({
   path: '/ws',
   cors: {
-    origin: (process.env.CORS_ORIGINS ?? '').split(',').filter(Boolean),
+    origin: (origin: string, done: (err: Error | null, ok?: boolean) => void) =>
+      done(null, (process.env.CORS_ORIGINS ?? '').split(',').includes(origin)),
     credentials: true,
   },
 })
-@UseGuards(AuthGuard)
-export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnect {
-  private readonly logger = new Logger(MessagingGateway.name);
-
+export class MessagingGateway implements OnGatewayConnection {
   @WebSocketServer()
   server: Server;
 
   constructor(private readonly messagingService: MessagingService) {}
 
-  handleConnection(@ConnectedSocket() client: Socket) {
-    // AuthGuard a déjà rejeté la connexion si la session est invalide —
-    // arriver ici veut dire que le client est authentifié.
-    this.logger.log(`Client connecté : ${client.id}`);
+  private async userId(client: Socket) {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(client.handshake.headers) });
+    return session?.user.id;
   }
 
-  handleDisconnect(@ConnectedSocket() client: Socket) {
-    this.logger.log(`Client déconnecté : ${client.id}`);
-  }
-
-  @SubscribeMessage('conversation:join')
-  async joinConversation(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() data: { conversationId: string },
-    @Session() session: UserSession,
-  ) {
-    const allowed = await this.messagingService.isParticipant(data.conversationId, session.user.id);
-    if (!allowed) return { error: 'Tu ne fais pas partie de cette conversation' };
-
-    client.join(`conversation:${data.conversationId}`);
-    return { joined: data.conversationId };
+  async handleConnection(client: Socket) {
+    const userId = await this.userId(client);
+    if (!userId) return client.disconnect(true);
+    // Room personnelle : reçoit les messages de toutes ses conversations.
+    await client.join(`user:${userId}`);
   }
 
   @SubscribeMessage('message:send')
-  async sendMessage(@MessageBody() data: unknown, @Session() session: UserSession) {
+  async sendMessage(@ConnectedSocket() client: Socket, @MessageBody() data: unknown) {
+    const userId = await this.userId(client);
+    if (!userId) return { error: 'Session expirée' };
     const parsed = sendMessageSchema.safeParse(data);
-    if (!parsed.success) return { error: 'Payload invalide' };
+    if (!parsed.success) return { error: 'Message invalide' };
 
-    const message = await this.messagingService.sendMessage(
-      parsed.data.conversationId,
-      session.user.id,
-      parsed.data.content,
-    );
-
-    this.server.to(`conversation:${parsed.data.conversationId}`).emit('message:new', message);
-    return { sent: message!.id };
+    const { conversationId, content } = parsed.data;
+    try {
+      const message = await this.messagingService.sendMessage(conversationId, userId, content);
+      const ids = await this.messagingService.participantIds(conversationId);
+      this.server.to(ids.map((id) => `user:${id}`)).emit('message:new', message);
+      return { sent: message!.id };
+    } catch {
+      return { error: "Impossible d'envoyer le message" };
+    }
   }
 }

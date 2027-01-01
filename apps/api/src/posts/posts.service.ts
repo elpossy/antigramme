@@ -1,5 +1,7 @@
 import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { db, posts } from '@mon-app/db';
+import { db, posts, user } from '@mon-app/db';
+import { getTableColumns } from 'drizzle-orm';
+import { publicUserColumns } from '../users/public-user';
 import { desc, eq, lt } from 'drizzle-orm';
 import type { CreatePostInput, UpdatePostInput, ListPostsQuery } from '@mon-app/shared';
 
@@ -12,8 +14,9 @@ export class PostsService {
 
   async list({ cursor, limit }: ListPostsQuery) {
     const rows = await db
-      .select()
+      .select({ ...getTableColumns(posts), author: publicUserColumns })
       .from(posts)
+      .innerJoin(user, eq(user.id, posts.authorId))
       .where(cursor ? lt(posts.createdAt, new Date(cursor)) : undefined)
       .orderBy(desc(posts.createdAt))
       .limit(limit + 1); // +1 pour savoir s'il reste une page derrière

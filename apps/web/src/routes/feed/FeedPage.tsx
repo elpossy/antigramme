@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api-client';
+import { Loader } from '../../components/Loader';
 import { CreatePostForm } from './CreatePostForm';
 import { PostCard } from './PostCard';
 import { DateDivider } from './DateDivider';
@@ -26,7 +27,7 @@ export function FeedPage() {
       <CreatePostForm />
       <FriendSuggestions />
 
-      {isLoading && <p style={{ color: 'var(--color-muted)' }}>Chargement…</p>}
+      {isLoading && <Loader />}
 
       {posts.map((post) => {
         const createdAt = new Date(post.createdAt);

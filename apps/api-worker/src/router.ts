@@ -10,6 +10,7 @@ import {
   completeProfileSchema,
   confirmCodeSchema,
   requestNewNumberSchema,
+  setPasswordSchema,
 } from '@mon-app/shared';
 import type { Env } from './env';
 import type { Db } from './db';
@@ -22,6 +23,7 @@ import { FriendshipsService } from './services/friendships';
 import { MessagingService } from './services/messaging';
 import { UsersService } from './services/users';
 import { PhoneChangeService } from './services/phone-change';
+import type { Auth } from './auth';
 
 type Ctx = {
   env: Env;
@@ -30,7 +32,8 @@ type Ctx = {
   query: URLSearchParams;
   body: unknown;
   userId: string | null;
-  conversationRoom: (conversationId: string) => Promise<void>;
+  headers: Headers;
+  auth: Auth;
 };
 
 function parse<S extends z.ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
@@ -104,11 +107,13 @@ export const routes: Route[] = [
   // Messaging (REST)
   { method: 'POST', pattern: '/conversations', auth: true, handler: (c) => new MessagingService(c.db).createConversation(requireUser(c), parse(createConversationSchema, c.body).participantIds) },
   { method: 'GET', pattern: '/conversations', auth: true, handler: (c) => new MessagingService(c.db).listMyConversations(requireUser(c)) },
+  { method: 'POST', pattern: '/conversations/:id/read', auth: true, handler: (c) => new MessagingService(c.db).markRead(c.params.id!, requireUser(c)) },
   { method: 'GET', pattern: '/conversations/:id/messages', auth: true, handler: async (c) => { const q = parse(paginationQuerySchema, queryObj(c.query)); return new MessagingService(c.db).listMessages(c.params.id!, requireUser(c), q.cursor, q.limit); } },
 
   // Users
   { method: 'GET', pattern: '/users/check-username', auth: false, handler: async (c) => ({ available: await new UsersService(c.db).isUsernameAvailable(c.query.get('username') ?? '') }) },
   { method: 'PATCH', pattern: '/users/me/profile', auth: true, handler: (c) => new UsersService(c.db).completeProfile(requireUser(c), parse(completeProfileSchema, c.body)) },
+  { method: 'POST', pattern: '/users/me/password', auth: true, handler: (c) => new UsersService(c.db).setPassword(c.auth, c.headers, parse(setPasswordSchema, c.body).newPassword) },
   { method: 'GET', pattern: '/users/:id', auth: false, handler: (c) => new UsersService(c.db).getPublicProfile(c.params.id!) },
 
   // Phone change

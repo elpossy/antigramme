@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { displayName } from '../../lib/user';
 import { LikeButton } from './LikeButton';
 import { CommentSection } from './CommentSection';
 import type { Post } from './types';
@@ -7,7 +9,12 @@ export function PostCard({ post }: { post: Post }) {
 
   return (
     <article style={{ padding: 'var(--space-4)', borderBottom: '1px solid var(--color-line)' }}>
-      <p style={{ marginBottom: 'var(--space-2)' }}>{post.content}</p>
+      {post.author && (
+        <Link className="author" to={`/profile/${post.author.id}`}>
+          {displayName(post.author)}
+        </Link>
+      )}
+      <p className="content" style={{ marginBottom: 'var(--space-2)' }}>{post.content}</p>
       {post.imageUrl && (
         <img
           src={post.imageUrl}

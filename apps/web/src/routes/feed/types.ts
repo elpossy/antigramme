@@ -1,4 +1,7 @@
+import type { PublicUser } from '../../lib/user';
+
 export interface Post {
+  author?: PublicUser;
   id: string;
   authorId: string;
   content: string;
@@ -8,6 +11,7 @@ export interface Post {
 }
 
 export interface Comment {
+  author?: PublicUser;
   id: string;
   postId: string;
   authorId: string;

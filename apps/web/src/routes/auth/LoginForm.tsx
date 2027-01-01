@@ -3,10 +3,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigate } from 'react-router';
-import { authClient } from '../../../lib/auth-client';
-import { Input } from '../../../components/ui/Input';
-import { Button } from '../../../components/ui/Button';
-import { ErrorBanner } from '../../../components/ui/ErrorBanner';
+import { authClient } from '../../lib/auth-client';
+import { Input } from '../../components/ui/Input';
+import { Button } from '../../components/ui/Button';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
 
 const loginSchema = z.object({
   phoneNumber: z.string().min(8, 'Numéro trop court'),

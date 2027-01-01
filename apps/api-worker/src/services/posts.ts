@@ -1,7 +1,8 @@
-import { desc, eq, lt } from 'drizzle-orm';
+import { desc, eq, getTableColumns, lt } from 'drizzle-orm';
 import type { Db } from '../db';
-import { posts } from '../schema';
+import { posts, user } from '../schema';
 import { Forbidden, NotFound } from '../errors';
+import { publicUserColumns } from './public-user';
 import type { CreatePostInput, UpdatePostInput, ListPostsQuery } from '@mon-app/shared';
 
 export class PostsService {
@@ -14,8 +15,9 @@ export class PostsService {
 
   async list({ cursor, limit }: ListPostsQuery) {
     const rows = await this.db
-      .select()
+      .select({ ...getTableColumns(posts), author: publicUserColumns })
       .from(posts)
+      .innerJoin(user, eq(user.id, posts.authorId))
       .where(cursor ? lt(posts.createdAt, new Date(cursor)) : undefined)
       .orderBy(desc(posts.createdAt))
       .limit(limit + 1);
