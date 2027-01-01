@@ -23,6 +23,9 @@ export function NavBar() {
         Antigramme
       </Link>
       <div style={{ display: 'flex', gap: 'var(--space-4)', alignItems: 'center' }}>
+        <Link to="/messages" style={{ color: 'var(--color-muted)', fontSize: '0.875rem' }}>
+          Messages
+        </Link>
         <Link to="/friend-requests" style={{ color: 'var(--color-muted)', fontSize: '0.875rem' }}>
           Demandes
         </Link>

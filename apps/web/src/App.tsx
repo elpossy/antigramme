@@ -5,6 +5,8 @@ import { AuthPage } from './routes/auth/AuthPage';
 import { FeedPage } from './routes/feed/FeedPage';
 import { ProfilePage } from './routes/profile/ProfilePage';
 import { FriendRequestsPage } from './routes/profile/FriendRequestsPage';
+import { ConversationsListPage } from './routes/messages/ConversationsListPage';
+import { ConversationPage } from './routes/messages/ConversationPage';
 import { NavBar } from './components/NavBar';
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -46,6 +48,22 @@ export default function App() {
         element={
           <RequireAuth>
             <FriendRequestsPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/messages"
+        element={
+          <RequireAuth>
+            <ConversationsListPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/messages/:conversationId"
+        element={
+          <RequireAuth>
+            <ConversationPage />
           </RequireAuth>
         }
       />
