@@ -1,0 +1,35 @@
+# Cloudflare Worker — backend Antigramme (REST + Better Auth + temps réel)
+# Déploiement : pnpm --filter @mon-app/api-worker deploy
+# Variables publiques ci-dessous ; les secrets (BETTER_AUTH_SECRET, DATABASE_URL de secours)
+# se posent via `wrangler secret put` ou l'API Cloudflare — jamais en clair ici.
+
+name = "antigramme-api"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Neon via Hyperdrive : pooling mondial + TLS, la connectionString Hyperdrive
+# est injectée dans env.HYPERDRIVE.connectionString (voir src/env.ts).
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "d5fc1bc01852463cb3bc949e27ead821"
+
+# Temps réel messagerie : 1 Durable Object par conversation (WebSocket hibernation).
+[[durable_objects.bindings]]
+name = "CONVERSATIONS"
+class_name = "ConversationRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ConversationRoom"]
+
+[vars]
+# Origines autorisées (web en dev + domaine prod), séparées par des virgules.
+# L'API répond avec credentials:true (cookies de session Better Auth).
+CORS_ORIGINS = "http://localhost:3000,http://localhost:5173"
+AUTH_MODE = "debug"
+TERMII_BASE_URL = "https://api.ng.termii.com"
+TERMII_SENDER_ID = "MonApp"
+
+[observability]
+enabled = true

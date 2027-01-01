@@ -1,0 +1,25 @@
+{
+  "name": "@mon-app/api-worker",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mon-app/shared": "workspace:*",
+    "better-auth": "^1.7.0",
+    "drizzle-orm": "^0.45.2",
+    "pg": "^8.23.0",
+    "postgres": "^3.4.9",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260101.0",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,0 +1,17 @@
+# Copier en .dev.vars pour `wrangler dev` en local — NE JAMAIS committer les valeurs réelles.
+# En production Cloudflare : `wrangler secret put <NOM>` (ou API Cloudflare).
+
+# Requis en production
+BETTER_AUTH_SECRET=change-moi-avec-une-longue-chaine-aleatoire
+
+# Secours uniquement si le binding Hyperdrive est absent (dev local).
+# En prod, Neon est joint via Hyperdrive (binding HYPERDRIVE dans wrangler.toml).
+DATABASE_URL=postgresql://neondb_owner:***@ep-morning-poetry-b19cfz86-pooler.c-5.eu-central-1.aws.neon.tech/neondb?sslmode=require
+
+# Optionnel : force la baseURL publique Better Auth (sinon déduite de la requête)
+# BETTER_AUTH_URL=https://antigramme-api.<ton-sous-domaine>.workers.dev
+
+# OTP : debug = codes en mémoire + /auth/debug/otp (dev local uniquement)
+#       production = envoi SMS réel via Termii
+AUTH_MODE=debug
+TERMII_API_KEY=
